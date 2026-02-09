@@ -1,0 +1,1855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SatelliteResQ - Disaster Response System</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+        #map {
+            flex: 3;
+            height: 100%;
+        }
+        .sidebar {
+            flex: 1;
+            background-color: #fff;
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: -2px 0 5px rgba(0,0,0,0.1);
+            min-width: 350px;
+        }
+        h1, h2, h3 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        .panel {
+            background-color: #f9f9f9;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        .status-low {
+            background-color: #2ecc71;
+        }
+        .status-medium {
+            background-color: #f39c12;
+        }
+        .status-high {
+            background-color: #e74c3c;
+        }
+        .vehicle-status {
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 0.8em;
+            color: white;
+            display: inline-block;
+            min-width: 80px;
+            text-align: center;
+        }
+        .standby {
+            background-color: #3498db;
+        }
+        .responding {
+            background-color: #e67e22;
+        }
+        .on_scene {
+            background-color: #9b59b6;
+        }
+        .transporting {
+            background-color: #e74c3c;
+        }
+        .waiting {
+            background-color: #95a5a6;
+        }
+        .hospital-capacity {
+            height: 10px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        .capacity-bar {
+            height: 10px;
+            background-color: #2ecc71;
+            border-radius: 5px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        .capacity-warning {
+            background-color: #f39c12;
+        }
+        .capacity-danger {
+            background-color: #e74c3c;
+        }
+        .bed-controls {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        .bed-control-btn {
+            padding: 2px 8px;
+            border: 1px solid #ddd;
+            background-color: #fff;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+        .bed-control-btn:hover {
+            background-color: #f8f9fa;
+            border-color: #aaa;
+        }
+        .bed-control-btn.add {
+            color: #27ae60;
+        }
+        .bed-control-btn.remove {
+            color: #c0392b;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+        th, td {
+            padding: 8px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #f2f2f2;
+            font-weight: 600;
+        }
+        tr:hover {
+            background-color: #f5f5f5;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 3px;
+            cursor: pointer;
+            margin-right: 5px;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        .simulate-btn {
+            background-color: #e74c3c;
+        }
+        .simulate-btn:hover {
+            background-color: #c0392b;
+        }
+        .timestamp {
+            font-size: 0.8em;
+            color: #7f8c8d;
+            text-align: right;
+            margin-top: 10px;
+        }
+        .zone-affected {
+            font-size: 0.9em;
+            color: #e74c3c;
+            margin-top: 5px;
+        }
+        .map-legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+            font-size: 0.9em;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        .legend-icon {
+            width: 20px;
+            height: 20px;
+            margin-right: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .leaflet-popup-content {
+            min-width: 200px;
+        }
+        .popup-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #2c3e50;
+        }
+        .popup-section {
+            margin-bottom: 5px;
+        }
+        .popup-label {
+            font-weight: 600;
+            color: #7f8c8d;
+        }
+        .traffic-light {
+            width: 20px;
+            height: 40px;
+            border-radius: 10px;
+            background-color: #333;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-around;
+            padding: 3px 0;
+        }
+        .traffic-light-bulb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background-color: #555;
+        }
+        .traffic-light-bulb.active {
+            box-shadow: 0 0 10px 2px rgba(255,255,255,0.8);
+        }
+        .traffic-light-bulb.red.active {
+            background-color: #ff0000;
+        }
+        .traffic-light-bulb.yellow.active {
+            background-color: #ffff00;
+        }
+        .traffic-light-bulb.green.active {
+            background-color: #00ff00;
+        }
+        .traffic-jam-indicator {
+            background-color: rgba(255, 165, 0, 0.3);
+            border-radius: 50%;
+        }
+        .bed-count {
+            position: relative;
+            display: inline-block;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .bed-count.changing {
+            animation: smooth-pulse 0.5s ease-in-out;
+        }
+        @keyframes smooth-pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.9; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        @keyframes smooth-fade {
+            0% { opacity: 0; transform: translateY(-10px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .capacity-bar {
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .hospital-row {
+            transition: background-color 0.5s ease-out;
+        }
+        .hospital-row.highlight {
+            animation: smooth-highlight 1s ease-out;
+        }
+        @keyframes smooth-highlight {
+            0% { background-color: rgba(46, 204, 113, 0); }
+            50% { background-color: rgba(46, 204, 113, 0.2); }
+            100% { background-color: rgba(46, 204, 113, 0); }
+        }
+        .hospital-stats {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .occupancy-trend {
+            font-size: 12px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: white;
+        }
+        .trend-up {
+            background-color: #e74c3c;
+        }
+        .trend-down {
+            background-color: #27ae60;
+        }
+        .fa-icon {
+            transition: all 0.3s ease-out;
+        }
+        .leaflet-marker-icon {
+            transition: transform 0.3s ease-out;
+        }
+        .vehicle-marker {
+            transition: all 0.3s ease-out !important;
+        }
+        .route-line {
+            stroke-dasharray: 8;
+            animation: dash 30s linear infinite;
+        }
+        @keyframes dash {
+            to {
+                stroke-dashoffset: -1000;
+            }
+        }
+        .helicopter-rotor {
+            transform-origin: center;
+            animation: rotor-spin 0.5s linear infinite;
+        }
+        @keyframes rotor-spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .emergency-alert {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(231, 76, 60, 0.95);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+            z-index: 2000;
+            text-align: center;
+            animation: alert-fade-in 0.5s ease-out;
+        }
+        @keyframes alert-fade-in {
+            from { opacity: 0; transform: translate(-50%, -60%); }
+            to { opacity: 1; transform: translate(-50%, -50%); }
+        }
+        .emergency-alert h2 {
+            margin: 0 0 10px 0;
+            color: white;
+        }
+        .emergency-alert p {
+            margin: 0;
+            font-size: 1.1em;
+        }
+        .iot-readings {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+            max-width: 300px;
+            min-width: 250px;
+            display: block;
+            opacity: 0.95;
+        }
+        .sensor-group {
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 5px;
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+        }
+        .sensor-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .sensor-value {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+        }
+        .warning-level {
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 0.8em;
+            color: white;
+        }
+        .warning-normal {
+            background-color: #2ecc71;
+        }
+        .warning-alert {
+            background-color: #f39c12;
+            animation: pulse 1s infinite;
+        }
+        .warning-critical {
+            background-color: #e74c3c;
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        .sensor-chart {
+            height: 50px;
+            margin-top: 10px;
+            background: #fff;
+            border: 1px solid #ddd;
+            position: relative;
+        }
+        .chart-line {
+            stroke: #3498db;
+            stroke-width: 2;
+            fill: none;
+        }
+        .chart-area {
+            fill: rgba(52, 152, 219, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="map"></div>
+        <div class="sidebar">
+            <h1><i class="fas fa-satellite"></i> SatelliteResQ</h1>
+            <p>Advanced Satellite Disaster Detection System</p>
+            
+            <div class="panel">
+                <h2><i class="fas fa-history"></i> Disaster Timeline</h2>
+                <div id="disaster-zones-list"></div>
+                <div class="simulation-controls">
+                    <h3><i class="fas fa-bolt"></i> Simulate Disaster</h3>
+                    <button class="simulate-btn" onclick="simulateDisaster(1)"><i class="fas fa-water"></i> Flood</button>
+                    <button class="simulate-btn" onclick="simulateDisaster(2)"><i class="fas fa-fire"></i> Fire</button>
+                    <button class="simulate-btn" onclick="simulateDisaster(3)"><i class="fas fa-house-crack"></i> Earthquake</button>
+                    <button class="simulate-btn" onclick="simulateDisaster(4)"><i class="fas fa-mountain"></i> Landslide</button>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <h2><i class="fas fa-ambulance"></i> Emergency Vehicles</h2>
+                <div id="vehicles-list"></div>
+            </div>
+            
+            <div class="panel">
+                <h2><i class="fas fa-hospital"></i> Hospitals</h2>
+                <div id="hospitals-list"></div>
+            </div>
+            
+            <div class="panel">
+                <h2><i class="fas fa-heartbeat"></i> System Status</h2>
+                <div id="system-status">
+                    <p><i class="fas fa-clock"></i> Last updated: <span id="last-updated">-</span></p>
+                    <p><i class="fas fa-exclamation-circle"></i> Active emergencies: <span id="active-emergencies">0</span></p>
+                    <p><i class="fas fa-route"></i> Evacuation routes: <span id="evacuation-routes-count">0</span></p>
+                    <p><i class="fas fa-procedures"></i> Available beds: <span id="available-beds">0</span>/<span id="total-beds">0</span></p>
+                    <p><i class="fas fa-traffic-light"></i> Traffic jams: <span id="traffic-jams-count">0</span></p>
+                </div>
+            </div>
+            
+            <div class="timestamp" id="current-time"></div>
+        </div>
+    </div>
+
+    <div class="map-legend">
+        <h3>Map Legend</h3>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-water" style="color: #3498db;"></i></div> Flood</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-fire" style="color: #e74c3c;"></i></div> Fire</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-house-crack" style="color: #8e44ad;"></i></div> Earthquake</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-mountain" style="color: #8e44ad;"></i></div> Landslide</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-hospital" style="color: #2ecc71;"></i></div> Hospital</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-ambulance" style="color: #e74c3c;"></i></div> Ambulance</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-truck" style="color: #e67e22;"></i></div> Fire Truck</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-car" style="color: #3498db;"></i></div> Police</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-truck-pickup" style="color: #9b59b6;"></i></div> Rescue</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-robot" style="color: #ff5733;"></i></div> Drone</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-helicopter" style="color: #2c3e50;"></i></div> Helicopter</div>
+    </div>
+
+    <div class="iot-readings" id="iot-readings"></div>
+
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/js/all.min.js"></script>
+    <script>
+        // Map initialization
+        const map = L.map('map').setView([30.320, 78.030], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        // Layer groups
+        const disasterLayer = L.layerGroup().addTo(map);
+        const hospitalLayer = L.layerGroup().addTo(map);
+        const vehicleLayer = L.layerGroup().addTo(map);
+        const routeLayer = L.layerGroup().addTo(map);
+        const trafficLayer = L.layerGroup().addTo(map);
+        const evacuationLayer = L.layerGroup().addTo(map);
+        const trafficJamLayer = L.layerGroup().addTo(map);
+        const helipadLayer = L.layerGroup().addTo(map);
+
+        // Custom icons using Font Awesome
+        function createFaIcon(iconClass, color, size = 20) {
+            const iconHtml = iconClass === 'fas fa-helicopter' ? 
+                `<div style="position: relative;" class="vehicle-marker">
+                    <i class="fas fa-helicopter" style="color: ${color}; font-size: ${size}px; filter: drop-shadow(0 0 2px rgba(0,0,0,0.3));"></i>
+                    <i class="fas fa-circle helicopter-rotor" style="color: ${color}; opacity: 0.3; font-size: ${size*0.5}px; position: absolute; top: -${size/4}px; left: ${size/4}px;"></i>
+                </div>` :
+                iconClass === 'fas fa-landslide' ? 
+                `<div style="position: relative;">
+                    <i class="fas fa-mountain" style="color: ${color}; font-size: ${size}px;"></i>
+                    <i class="fas fa-arrow-down" style="color: #e74c3c; font-size: ${size*0.6}px; position: absolute; top: ${size/4}px; right: -${size/4}px;"></i>
+                </div>` :
+                iconClass === 'fas fa-water' ? 
+                `<div style="position: relative;">
+                    <i class="fas fa-water" style="color: ${color}; font-size: ${size}px; filter: drop-shadow(0 0 2px rgba(0,0,0,0.3));"></i>
+                    <i class="fas fa-tint" style="color: ${color}; opacity: 0.6; font-size: ${size*0.6}px; position: absolute; top: -${size/4}px; right: -${size/4}px;"></i>
+                </div>` :
+                iconClass === 'fas fa-fire' ? 
+                `<div style="position: relative;">
+                    <i class="fas fa-fire-alt" style="color: ${color}; font-size: ${size}px; filter: drop-shadow(0 0 3px rgba(255,0,0,0.3));"></i>
+                    <i class="fas fa-smoke" style="color: ${color}; opacity: 0.4; font-size: ${size*0.7}px; position: absolute; top: -${size/3}px;"></i>
+                </div>` :
+                iconClass === 'fas fa-hospital' ? 
+                `<i class="fas fa-hospital-alt" style="color: ${color}; font-size: ${size}px; filter: drop-shadow(0 0 2px rgba(0,0,0,0.2));"></i>` :
+                iconClass === 'fas fa-ambulance' ? 
+                `<i class="fas fa-truck-medical" style="color: ${color}; font-size: ${size}px;"></i>` :
+                iconClass === 'fas fa-truck' ? 
+                `<i class="fas fa-truck-moving" style="color: ${color}; font-size: ${size}px;"></i>` :
+                iconClass === 'fas fa-shield-alt' ? 
+                `<i class="fas fa-car-side" style="color: ${color}; font-size: ${size}px;"></i>` :
+                iconClass === 'fas fa-life-ring' ? 
+                `<i class="fas fa-truck-pickup" style="color: ${color}; font-size: ${size}px;"></i>` :
+                iconClass === 'fas fa-drone' ? 
+                `<div style="position: relative;">
+                    <i class="fas fa-robot" style="color: ${color}; font-size: ${size}px; position: absolute; top: -${size/4}px;"></i>
+                    <i class="fas fa-wind" style="color: ${color}; opacity: 0.6; font-size: ${size*0.8}px; position: absolute; top: ${size/4}px; left: -${size/4}px;"></i>
+                </div>` :
+                iconClass === 'fas fa-helipad' ? 
+                `<div style="position: relative;">
+                    <i class="fas fa-h-square" style="color: ${color}; font-size: ${size}px;"></i>
+                    <i class="fas fa-circle" style="color: ${color}; opacity: 0.3; font-size: ${size*1.5}px; position: absolute; top: -${size/4}px; left: -${size/4}px;"></i>
+                </div>` :
+                `<i class="${iconClass}" style="color: ${color}; font-size: ${size}px;"></i>`;
+
+            return L.divIcon({
+                html: iconHtml,
+                iconSize: [size * 1.5, size * 1.5],
+                className: 'fa-icon'
+            });
+        }
+
+        function updateEvacuationRoutes(data) {
+            evacuationLayer.clearLayers();
+            data.evacuation_routes.forEach(routeInfo => {
+                const routeCoordinates = routeInfo.routes[0].map(point => [point.lat, point.lon]);
+                const routeLine = L.polyline(routeCoordinates, { color: 'blue', weight: 4, dashArray: '5, 10', className: 'route-line' });
+                evacuationLayer.addLayer(routeLine);
+
+                const safeArea = routeInfo.safe_area;
+                const safeMarker = L.circleMarker([safeArea.lat, safeArea.lon], {
+                    radius: 8,
+                    color: 'green',
+                    fillColor: 'green',
+                    fillOpacity: 0.7
+                }).bindPopup('<b>Safe Area</b>');
+                evacuationLayer.addLayer(safeMarker);
+            });
+        }
+
+        function createTrafficLightIcon(status) {
+            return L.divIcon({
+                html: `
+                    <div class="traffic-light">
+                        <div class="traffic-light-bulb red ${status === 'red' ? 'active' : ''}"></div>
+                        <div class="traffic-light-bulb yellow ${status === 'yellow' ? 'active' : ''}"></div>
+                        <div class="traffic-light-bulb green ${status === 'green' ? 'active' : ''}"></div>
+                    </div>
+                `,
+                iconSize: [20, 40],
+                className: 'traffic-light-icon'
+            });
+        }
+
+        function getVehicleAngle(vehicle) {
+            if (!vehicle.route || vehicle.route_index < 1 || vehicle.route_index >= vehicle.route.length) {
+                return 0;
+            }
+            const prevPoint = vehicle.route[vehicle.route_index - 1];
+            const nextPoint = vehicle.route[vehicle.route_index];
+            const dx = nextPoint.lon - prevPoint.lon;
+            const dy = nextPoint.lat - prevPoint.lat;
+            return Math.atan2(dy, dx) * 180 / Math.PI + 90;
+        }
+
+        function updateMap(data) {
+            hospitalLayer.clearLayers();
+            data.hospitals.forEach(hospital => {
+                const icon = createFaIcon('fas fa-hospital', '#2ecc71', 24);
+                const marker = L.marker([hospital.lat, hospital.lon], {icon: icon}).addTo(hospitalLayer);
+                const capacityPercent = (hospital.available_beds / hospital.beds) * 100;
+                let capacityClass = '';
+                if (capacityPercent < 20) capacityClass = 'capacity-danger';
+                else if (capacityPercent < 50) capacityClass = 'capacity-warning';
+                marker.bindPopup(`
+                    <div class="popup-title">${hospital.name}</div>
+                    <div class="popup-section">
+                        <span class="popup-label">Available beds:</span> ${hospital.available_beds}/${hospital.beds}
+                        <div class="hospital-capacity">
+                            <div class="capacity-bar ${capacityClass}" style="width: ${capacityPercent}%"></div>
+                        </div>
+                    </div>
+                    <div class="popup-section">
+                        <span class="popup-label">Specialties:</span> ${hospital.specialties.join(', ')}
+                    </div>
+                `);
+            });
+
+            if (data.show_alert) {
+                showEmergencyAlert();
+            }
+
+            disasterLayer.clearLayers();
+            if (data.disaster_zones && data.disaster_zones.length > 0) {
+                data.disaster_zones.forEach(zone => {
+                    let icon, color;
+                    if (zone.type === 'landslide') {
+                        icon = createFaIcon('fas fa-landslide', '#8e44ad', 24);
+                        color = '#8e44ad';
+                    } else if (zone.type === 'flood') {
+                        icon = createFaIcon('fas fa-water', '#3498db', 24);
+                        color = '#3498db';
+                    } else if (zone.type === 'fire') {
+                        icon = createFaIcon('fas fa-fire', '#e74c3c', 24);
+                        color = '#e74c3c';
+                    } else {
+                        icon = createFaIcon('fas fa-house-crack', '#8e44ad', 24);
+                        color = '#8e44ad';
+                    }
+                    const marker = L.marker([zone.lat, zone.lon], {icon: icon}).addTo(disasterLayer);
+                    marker.bindPopup(`
+                        <div class="popup-title">${zone.name}</div>
+                        <div class="popup-section">
+                            <span class="popup-label">Type:</span> ${zone.type}<br>
+                            <span class="popup-label">Risk:</span> <span class="status-${zone.risk_level}">${zone.risk_level}</span>
+                        </div>
+                        <div class="popup-section">
+                            <span class="popup-label">Affected:</span> ${zone.affected_people} people
+                        </div>
+                    `);
+                    const riskRadius = zone.risk_level === 'high' ? 500 : 
+                                     zone.risk_level === 'medium' ? 300 : 100;
+                    L.circle([zone.lat, zone.lon], {
+                        radius: riskRadius,
+                        color: color,
+                        fillColor: color,
+                        fillOpacity: 0.2
+                    }).addTo(disasterLayer);
+                });
+            }
+
+            vehicleLayer.clearLayers();
+            routeLayer.clearLayers();
+            if (data.emergency_vehicles && data.emergency_vehicles.length > 0) {
+                data.emergency_vehicles.forEach(vehicle => {
+                    let icon, color;
+                    if (vehicle.type === 'helicopter') {
+                        icon = createFaIcon('fas fa-helicopter', '#2c3e50', 24);
+                        color = '#2c3e50';
+                    } else if (vehicle.type === 'ambulance') {
+                        icon = createFaIcon('fas fa-ambulance', '#e74c3c', 24);
+                        color = '#e74c3c';
+                    } else if (vehicle.type === 'fire_truck') {
+                        icon = createFaIcon('fas fa-truck', '#e67e22', 24);
+                        color = '#e67e22';
+                    } else if (vehicle.type === 'police') {
+                        icon = createFaIcon('fas fa-shield-alt', '#3498db', 24);
+                        color = '#3498db';
+                    } else if (vehicle.type === 'drone') {
+                        icon = createFaIcon('fas fa-drone', '#ff5733', 24);
+                        color = '#ff5733';
+                    } else {
+                        icon = createFaIcon('fas fa-life-ring', '#9b59b6', 24);
+                        color = '#9b59b6';
+                    }
+                    const marker = L.marker([vehicle.lat, vehicle.lon], {
+                        icon: icon,
+                        rotationAngle: getVehicleAngle(vehicle)
+                    }).addTo(vehicleLayer);
+                    const popupContent = `
+                        <div class="popup-title">${vehicle.type.replace('_', ' ').toUpperCase()}</div>
+                        <div class="popup-section">
+                            <span class="popup-label">Status:</span> ${vehicle.status}<br>
+                            <span class="popup-label">ID:</span> ${vehicle.id}<br>
+                            ${vehicle.current_patients !== undefined ? 
+                                `<span class="popup-label">Patients:</span> ${vehicle.current_patients}<br>` : ''}
+                            ${vehicle.assigned_zone ? 
+                                `<span class="popup-label">Assigned to:</span> ${vehicle.assigned_zone.name}<br>` : ''}
+                        </div>
+                    `;
+                    const popup = L.popup({
+                        closeButton: true,
+                        autoClose: false,
+                        closeOnClick: false
+                    }).setContent(popupContent);
+                    marker.bindPopup(popup);
+                    if (vehicle.route && vehicle.route.length > 0) {
+                        const routeCoords = vehicle.route.map(point => [point.lat, point.lon]);
+                        L.polyline(routeCoords, {
+                            color: color,
+                            weight: 3,
+                            opacity: vehicle.type === 'drone' ? 0.4 : 0.8,
+                            dashArray: vehicle.status === 'transporting' ? '10, 10' : null,
+                            className: 'route-line'
+                        }).addTo(routeLayer);
+                    }
+                });
+            }
+
+            helipadLayer.clearLayers();
+            if (data.helipads) {
+                data.helipads.forEach(helipad => {
+                    const icon = createFaIcon('fas fa-helipad', '#2c3e50', 24);
+                    const marker = L.marker([helipad.lat, helipad.lon], {icon: icon}).addTo(helipadLayer);
+                    marker.bindPopup(`
+                        <div class="popup-title">${helipad.name}</div>
+                        <div class="popup-section">
+                            <span class="popup-label">Status:</span> ${helipad.status}
+                        </div>
+                    `);
+                });
+            }
+
+            trafficLayer.clearLayers();
+            trafficJamLayer.clearLayers();
+            if (data.traffic_lights) {
+                data.traffic_lights.forEach(light => {
+                    const icon = createTrafficLightIcon(light.status);
+                    L.marker([light.lat, light.lon], {icon: icon}).addTo(trafficLayer);
+                });
+            }
+            if (data.traffic_jams) {
+                data.traffic_jams.forEach(jam => {
+                    L.circle([jam.lat, jam.lon], {
+                        radius: jam.radius,
+                        color: 'orange',
+                        fillColor: 'orange',
+                        fillOpacity: 0.3,
+                        className: 'traffic-jam-indicator'
+                    }).addTo(trafficJamLayer);
+                });
+            }
+
+            updateSidebar(data);
+            updateIoTReadings(data);
+        }
+
+        function fetchData() {
+            fetch('/api/data')
+                .then(response => response.json())
+                .then(data => {
+                    updateMap(data);
+                })
+                .catch(error => console.error('Error fetching data:', error));
+        }
+
+        function startDataUpdates() {
+            fetchData();
+            setInterval(fetchData, 2000);
+        }
+
+        startDataUpdates();
+        setInterval(updateCurrentTime, 1000);
+
+        function updateCurrentTime() {
+            document.getElementById('current-time').textContent = new Date().toLocaleString();
+        }
+
+        function simulateDisaster(zoneId) {
+            fetch(`/api/simulate_disaster/${zoneId}`)
+                .then(response => response.json())
+                .then(data => {
+                    console.log('Simulation response:', data);
+                    fetchData();
+                })
+                .catch(error => console.error('Error simulating disaster:', error));
+        }
+
+        function updateSidebar(data) {
+            let zonesHtml = '';
+            data.disaster_zones.forEach(zone => {
+                zonesHtml += `
+                    <div class="zone-item">
+                        <h3><span class="status-indicator status-${zone.risk_level}"></span> ${zone.name}</h3>
+                        <p>Type: ${zone.type} | Risk: ${zone.risk_level}</p>
+                        ${zone.affected_people > 0 ? `
+                            <div class="zone-affected">
+                                <i class="fas fa-users"></i> ${zone.affected_people} people affected
+                            </div>
+                        ` : ''}
+                        <table>
+                            ${Object.entries(zone.sensor_data).map(([key, value]) => `
+                                <tr>
+                                    <td>${key.replace('_', ' ')}</td>
+                                    <td>${typeof value === 'number' ? value.toFixed(2) : value}</td>
+                                </tr>
+                            `).join('')}
+                        </table>
+                    </div>
+                `;
+            });
+            document.getElementById('disaster-zones-list').innerHTML = zonesHtml;
+            
+            let vehiclesHtml = '<table><tr><th>ID</th><th>Type</th><th>Status</th><th>Patients</th></tr>';
+            data.emergency_vehicles.forEach(vehicle => {
+                vehiclesHtml += `
+                    <tr>
+                        <td>${vehicle.id}</td>
+                        <td><i class="fas fa-${vehicle.type === 'police' ? 'shield-alt' : vehicle.type.replace('_', '-')}"></i> ${vehicle.type.replace('_', ' ')}</td>
+                        <td><span class="vehicle-status ${vehicle.status}">${vehicle.status.replace('_', ' ')}</span></td>
+                        <td>${vehicle.current_patients > 0 ? vehicle.current_patients : '-'}</td>
+                    </tr>
+                `;
+            });
+            vehiclesHtml += '</table>';
+            document.getElementById('vehicles-list').innerHTML = vehiclesHtml;
+            
+            updateHospitalsList(data);
+            
+            document.getElementById('last-updated').textContent = new Date(data.last_updated).toLocaleTimeString();
+            document.getElementById('active-emergencies').textContent = 
+                data.disaster_zones.filter(z => z.risk_level === 'high').length;
+            document.getElementById('evacuation-routes-count').textContent = data.evacuation_routes.length;
+            document.getElementById('traffic-jams-count').textContent = data.traffic_jams.length;
+            
+            const totalBeds = data.hospitals.reduce((sum, h) => sum + h.beds, 0);
+            const availableBeds = data.hospitals.reduce((sum, h) => sum + h.available_beds, 0);
+            document.getElementById('total-beds').textContent = totalBeds;
+            document.getElementById('available-beds').textContent = availableBeds;
+        }
+
+        function updateHospitalsList(data) {
+            const hospitalsList = document.getElementById('hospitals-list');
+            const previousData = hospitalsList.dataset.previousData ? 
+                JSON.parse(hospitalsList.dataset.previousData) : null;
+            
+            let hospitalsHtml = '<table><tr><th>Name</th><th>Beds</th><th>Available/Total</th><th>Trend</th><th>Actions</th></tr>';
+            
+            data.hospitals.forEach(hospital => {
+                const previousHospital = previousData ? 
+                    previousData.hospitals.find(h => h.id === hospital.id) : null;
+                
+                const capacityPercent = (hospital.available_beds / hospital.beds) * 100;
+                let capacityClass = '';
+                if (capacityPercent < 20) capacityClass = 'capacity-danger';
+                else if (capacityPercent < 50) capacityClass = 'capacity-warning';
+                
+                const bedsChanged = previousHospital && 
+                    previousHospital.available_beds !== hospital.available_beds;
+                const trend = previousHospital ? 
+                    (hospital.available_beds > previousHospital.available_beds ? 'down' : 
+                     hospital.available_beds < previousHospital.available_beds ? 'up' : '') : '';
+                
+                hospitalsHtml += `
+                    <tr class="hospital-row ${bedsChanged ? 'highlight' : ''}">
+                        <td>${hospital.name}</td>
+                        <td class="hospital-stats">
+                            <span class="bed-count ${bedsChanged ? 'changing' : ''}">
+                                ${hospital.beds}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="hospital-stats">
+                                <span class="bed-count ${bedsChanged ? 'changing' : ''}">
+                                    ${hospital.available_beds}
+                                </span>
+                                <div class="hospital-capacity" style="flex-grow: 1;">
+                                    <div class="capacity-bar ${capacityClass}" 
+                                         style="width: ${capacityPercent}%">
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            ${trend ? `
+                                <span class="occupancy-trend trend-${trend}">
+                                    <i class="fas fa-arrow-${trend}"></i>
+                                </span>
+                            ` : ''}
+                        </td>
+                        <td>
+                            <div class="bed-controls">
+                                <button class="bed-control-btn add" onclick="updateHospitalBeds(${hospital.id}, 5)">
+                                    <i class="fas fa-plus"></i> 5
+                                </button>
+                                <button class="bed-control-btn remove" onclick="updateHospitalBeds(${hospital.id}, -5)">
+                                    <i class="fas fa-minus"></i> 5
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+            
+            hospitalsHtml += '</table>';
+            hospitalsList.innerHTML = hospitalsHtml;
+            hospitalsList.dataset.previousData = JSON.stringify(data);
+        }
+
+        async function updateHospitalBeds(hospitalId, change) {
+            try {
+                const response = await fetch(`/api/update_hospital_beds/${hospitalId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ change: change })
+                });
+                const data = await response.json();
+                if (data.status === 'success') {
+                    fetchData();
+                } else {
+                    console.error('Error updating beds:', data.message);
+                }
+            } catch (error) {
+                console.error('Error updating hospital beds:', error);
+            }
+        }
+
+        function showEmergencyAlert() {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = 'emergency-alert';
+            alertDiv.innerHTML = `
+                <h2><i class="fas fa-exclamation-triangle"></i> Emergency Alert</h2>
+                <p>Multiple disaster situations detected!</p>
+                <p>Deploying emergency response units...</p>
+            `;
+            document.body.appendChild(alertDiv);
+            setTimeout(() => {
+                alertDiv.style.opacity = '0';
+                setTimeout(() => alertDiv.remove(), 500);
+            }, 5000);
+        }
+
+        function updateIoTReadings(data) {
+            const iotReadings = document.getElementById('iot-readings');
+            let readingsHtml = '<h3>IoT Sensor Readings</h3>';
+            
+            data.disaster_zones.forEach(zone => {
+                const sensorData = zone.sensor_data;
+                readingsHtml += `
+                    <div class="sensor-group">
+                        <div class="sensor-title">
+                            ${zone.name}
+                            <span class="warning-level warning-${zone.risk_level}">
+                                ${zone.risk_level}
+                            </span>
+                        </div>
+                `;
+                
+                Object.entries(sensorData).forEach(([key, value]) => {
+                    const warningClass = value > 75 ? 'warning-critical' : 
+                                       value > 50 ? 'warning-alert' : 'warning-normal';
+                    readingsHtml += `
+                        <div class="sensor-value">
+                            <span>${key.replace('_', ' ')}</span>
+                            <span class="warning-level ${warningClass}">
+                                ${typeof value === 'number' ? value.toFixed(2) : value}
+                            </span>
+                        </div>
+                    `;
+                });
+
+                // Simple SVG chart for sensor data (example: temperature)
+                const values = Object.values(sensorData).filter(v => typeof v === 'number');
+                if (values.length > 0) {
+                    const maxValue = Math.max(...values, 100);
+                    const points = values.map((v, i) => {
+                        const x = (i / (values.length - 1)) * 100;
+                        const y = (1 - v / maxValue) * 50;
+                        return `${x},${y}`;
+                    }).join(' ');
+                    readingsHtml += `
+                        <svg class="sensor-chart" viewBox="0 0 100 50">
+                            <polyline class="chart-area" points="0,50 ${points} 100,50" />
+                            <polyline class="chart-line" points="${points}" />
+                        </svg>
+                    `;
+                }
+                
+                readingsHtml += '</div>';
+            });
+
+            iotReadings.innerHTML = readingsHtml;
+        }
+    </script>
+</body>
+<!-- </html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SatelliteResQ - Disaster Response System</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+        #map {
+            flex: 3;
+            height: 100%;
+        }
+        .sidebar {
+            flex: 1;
+            background-color: #fff;
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: -2px 0 5px rgba(0,0,0,0.1);
+            min-width: 350px;
+        }
+        h1, h2, h3 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        .panel {
+            background-color: #f9f9f9;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        .status-low {
+            background-color: #2ecc71;
+        }
+        .status-medium {
+            background-color: #f39c12;
+        }
+        .status-high {
+            background-color: #e74c3c;
+        }
+        .vehicle-status {
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 0.8em;
+            color: white;
+            display: inline-block;
+            min-width: 80px;
+            text-align: center;
+        }
+        .standby {
+            background-color: #3498db;
+        }
+        .responding {
+            background-color: #e67e22;
+        }
+        .on_scene {
+            background-color: #9b59b6;
+        }
+        .transporting {
+            background-color: #e74c3c;
+        }
+        .waiting {
+            background-color: #95a5a6;
+        }
+        .hospital-capacity {
+            height: 10px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        .capacity-bar {
+            height: 10px;
+            background-color: #2ecc71;
+            border-radius: 5px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        .capacity-warning {
+            background-color: #f39c12;
+        }
+        .capacity-danger {
+            background-color: #e74c3c;
+        }
+        .bed-controls {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        .bed-control-btn {
+            padding: 2px 8px;
+            border: 1px solid #ddd;
+            background-color: #fff;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+        .bed-control-btn:hover {
+            background-color: #f8f9fa;
+            border-color: #aaa;
+        }
+        .bed-control-btn.add {
+            color: #27ae60;
+        }
+        .bed-control-btn.remove {
+            color: #c0392b;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+        th, td {
+            padding: 8px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #f2f2f2;
+            font-weight: 600;
+        }
+        tr:hover {
+            background-color: #f5f5f5;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 3px;
+            cursor: pointer;
+            margin-right: 5px;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        .simulate-btn {
+            background-color: #e74c3c;
+        }
+        .simulate-btn:hover {
+            background-color: #c0392b;
+        }
+        .timestamp {
+            font-size: 0.8em;
+            color: #7f8c8d;
+            text-align: right;
+            margin-top: 10px;
+        }
+        .zone-affected {
+            font-size: 0.9em;
+            color: #e74c3c;
+            margin-top: 5px;
+        }
+        .map-legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+            font-size: 0.9em;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        .legend-icon {
+            width: 20px;
+            height: 20px;
+            margin-right: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .leaflet-popup-content {
+            min-width: 200px;
+        }
+        .popup-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #2c3e50;
+        }
+        .popup-section {
+            margin-bottom: 5px;
+        }
+        .popup-label {
+            font-weight: 600;
+            color: #7f8c8d;
+        }
+        .traffic-light {
+            width: 20px;
+            height: 40px;
+            border-radius: 10px;
+            background-color: #333;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-around;
+            padding: 3px 0;
+        }
+        .traffic-light-bulb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background-color: #555;
+        }
+        .traffic-light-bulb.active {
+            box-shadow: 0 0 10px 2px rgba(255,255,255,0.8);
+        }
+        .traffic-light-bulb.red.active {
+            background-color: #ff0000;
+        }
+        .traffic-light-bulb.yellow.active {
+            background-color: #ffff00;
+        }
+        .traffic-light-bulb.green.active {
+            background-color: #00ff00;
+        }
+        .traffic-jam-indicator {
+            background-color: rgba(255, 165, 0, 0.3);
+            border-radius: 50%;
+        }
+        .bed-count {
+            position: relative;
+            display: inline-block;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .bed-count.changing {
+            animation: smooth-pulse 0.5s ease-in-out;
+        }
+        @keyframes smooth-pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.9; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        @keyframes smooth-fade {
+            0% { opacity: 0; transform: translateY(-10px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .capacity-bar {
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .hospital-row {
+            transition: background-color 0.5s ease-out;
+        }
+        .hospital-row.highlight {
+            animation: smooth-highlight 1s ease-out;
+        }
+        @keyframes smooth-highlight {
+            0% { background-color: rgba(46, 204, 113, 0); }
+            50% { background-color: rgba(46, 204, 113, 0.2); }
+            100% { background-color: rgba(46, 204, 113, 0); }
+        }
+        .hospital-stats {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .occupancy-trend {
+            font-size: 12px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: white;
+        }
+        .trend-up {
+            background-color: #e74c3c;
+        }
+        .trend-down {
+            background-color: #27ae60;
+        }
+        .fa-icon {
+            transition: all 0.3s ease-out;
+        }
+        .leaflet-marker-icon {
+            transition: transform 0.3s ease-out;
+        }
+        .vehicle-marker {
+            transition: all 0.3s ease-out !important;
+        }
+        .route-line {
+            stroke-dasharray: 8;
+            animation: dash 30s linear infinite;
+        }
+        @keyframes dash {
+            to {
+                stroke-dashoffset: -1000;
+            }
+        }
+        .helicopter-rotor {
+            transform-origin: center;
+            animation: rotor-spin 0.5s linear infinite;
+        }
+        @keyframes rotor-spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .emergency-alert {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(231, 76, 60, 0.95);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+            z-index: 2000;
+            text-align: center;
+            animation: alert-fade-in 0.5s ease-out;
+        }
+        @keyframes alert-fade-in {
+            from { opacity: 0; transform: translate(-50%, -60%); }
+            to { opacity: 1; transform: translate(-50%, -50%); }
+        }
+        .emergency-alert h2 {
+            margin: 0 0 10px 0;
+            color: white;
+        }
+        .emergency-alert p {
+            margin: 0;
+            font-size: 1.1em;
+        }
+        .iot-readings {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+            max-width: 300px;
+            min-width: 250px;
+            display: block;
+            opacity: 0.95;
+        }
+        .sensor-group {
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 5px;
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+        }
+        .sensor-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .sensor-value {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+        }
+        .warning-level {
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 0.8em;
+            color: white;
+        }
+        .warning-normal {
+            background-color: #2ecc71;
+        }
+        .warning-alert {
+            background-color: #f39c12;
+            animation: pulse 1s infinite;
+        }
+        .warning-critical {
+            background-color: #e74c3c;
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        .sensor-chart {
+            height: 50px;
+            margin-top: 10px;
+            background: #fff;
+            border: 1px solid #ddd;
+            position: relative;
+        }
+        .chart-line {
+            stroke: #3498db;
+            stroke-width: 2;
+            fill: none;
+        }
+        .chart-area {
+            fill: rgba(52, 152, 219, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="map"></div>
+    </div>
+
+    <div class="map-legend">
+        <h3>Map Legend</h3>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-water" style="color: #3498db;"></i></div> Flood</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-fire" style="color: #e74c3c;"></i></div> Fire</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-house-crack" style="color: #8e44ad;"></i></div> Earthquake</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-mountain" style="color: #8e44ad;"></i></div> Landslide</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-hospital" style="color: #2ecc71;"></i></div> Hospital</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-ambulance" style="color: #e74c3c;"></i></div> Ambulance</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-truck" style="color: #e67e22;"></i></div> Fire Truck</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-car" style="color: #3498db;"></i></div> Police</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-truck-pickup" style="color: #9b59b6;"></i></div> Rescue</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-robot" style="color: #ff5733;"></i></div> Drone</div>
+        <div class="legend-item"><div class="legend-icon"><i class="fas fa-helicopter" style="color: #2c3e50;"></i></div> Helicopter</div>
+    </div>
+
+    <div class="iot-readings" id="iot-readings"></div>
+
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/js/all.min.js"></script>
+    <script>
+        // Map initialization
+        const map = L.map('map').setView([30.320, 78.030], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        // Layer groups
+        const disasterLayer = L.layerGroup().addTo(map);
+        const hospitalLayer = L.layerGroup().addTo(map);
+        const vehicleLayer = L.layerGroup().addTo(map);
+        const routeLayer = L.layerGroup().addTo(map);
+        const trafficLayer = L.layerGroup().addTo(map);
+        const evacuationLayer = L.layerGroup().addTo(map);
+        const trafficJamLayer = L.layerGroup().addTo(map);
+        const helipadLayer = L.layerGroup().addTo(map);
+
+        // Custom icons using Font Awesome
+        function createFaIcon(iconClass, color, size = 20) {
+            const iconHtml = iconClass === 'fas fa-helicopter' ? 
+                `<div style="position: relative;" class="vehicle-marker">
+                    <i class="fas fa-helicopter" style="color: ${color}; font-size: ${size}px; filter: drop-shadow(0 0 2px rgba(0,0,0,0.3));"></i>
+                    <i class="fas fa-circle helicopter-rotor" style="color: ${color}; opacity: 0.3; font-size: ${size*0.5}px; position: absolute; top: -${size/4}px; left: ${size/4}px;"></i>
+                </div>` :
+                iconClass === 'fas fa-landslide' ? 
+                `<div style="position: relative;">
+                    <i class="fas fa-mountain" style="color: ${color}; font-size: ${size}px;"></i>
+                    <i class="fas fa-arrow-down" style="color: #e74c3c; font-size: ${size*0.6}px; position: absolute; top: ${size/4}px; right: -${size/4}px;"></i>
+                </div>` :
+                iconClass === 'fas fa-water' ? 
+                `<div style="position: relative;">
+                    <i class="fas fa-water" style="color: ${color}; font-size: ${size}px; filter: drop-shadow(0 0 2px rgba(0,0,0,0.3));"></i>
+                    <i class="fas fa-tint" style="color: ${color}; opacity: 0.6; font-size: ${size*0.6}px; position: absolute; top: -${size/4}px; right: -${size/4}px;"></i>
+                </div>` :
+                iconClass === 'fas fa-fire' ? 
+                `<div style="position: relative;">
+                    <i class="fas fa-fire-alt" style="color: ${color}; font-size: ${size}px; filter: drop-shadow(0 0 3px rgba(255,0,0,0.3));"></i>
+                    <i class="fas fa-smoke" style="color: ${color}; opacity: 0.4; font-size: ${size*0.7}px; position: absolute; top: -${size/3}px;"></i>
+                </div>` :
+                iconClass === 'fas fa-hospital' ? 
+                `<i class="fas fa-hospital-alt" style="color: ${color}; font-size: ${size}px; filter: drop-shadow(0 0 2px rgba(0,0,0,0.2));"></i>` :
+                iconClass === 'fas fa-ambulance' ? 
+                `<i class="fas fa-truck-medical" style="color: ${color}; font-size: ${size}px;"></i>` :
+                iconClass === 'fas fa-truck' ? 
+                `<i class="fas fa-truck-moving" style="color: ${color}; font-size: ${size}px;"></i>` :
+                iconClass === 'fas fa-shield-alt' ? 
+                `<i class="fas fa-car-side" style="color: ${color}; font-size: ${size}px;"></i>` :
+                iconClass === 'fas fa-life-ring' ? 
+                `<i class="fas fa-truck-pickup" style="color: ${color}; font-size: ${size}px;"></i>` :
+                iconClass === 'fas fa-drone' ? 
+                `<div style="position: relative;">
+                    <i class="fas fa-robot" style="color: ${color}; font-size: ${size}px; position: absolute; top: -${size/4}px;"></i>
+                    <i class="fas fa-wind" style="color: ${color}; opacity: 0.6; font-size: ${size*0.8}px; position: absolute; top: ${size/4}px; left: -${size/4}px;"></i>
+                </div>` :
+                iconClass === 'fas fa-helipad' ? 
+                `<div style="position: relative;">
+                    <i class="fas fa-h-square" style="color: ${color}; font-size: ${size}px;"></i>
+                    <i class="fas fa-circle" style="color: ${color}; opacity: 0.3; font-size: ${size*1.5}px; position: absolute; top: -${size/4}px; left: -${size/4}px;"></i>
+                </div>` :
+                `<i class="${iconClass}" style="color: ${color}; font-size: ${size}px;"></i>`;
+
+            return L.divIcon({
+                html: iconHtml,
+                iconSize: [size * 1.5, size * 1.5],
+                className: 'fa-icon'
+            });
+        }
+
+        function updateEvacuationRoutes(data) {
+            evacuationLayer.clearLayers();
+            data.evacuation_routes.forEach(routeInfo => {
+                const waypoints = routeInfo.routes[0].map(point => L.latLng(point.lat, point.lon));
+                const safeArea = routeInfo.safe_area;
+
+                // Use Leaflet Routing Machine to calculate the route along roads
+                const routingControl = L.Routing.control({
+                    waypoints: waypoints,
+                    routeWhileDragging: false,
+                    show: false, // Hide the default routing UI
+                    lineOptions: {
+                        styles: [{ color: 'blue', weight: 4, dashArray: '5, 10', className: 'route-line' }]
+                    },
+                    createMarker: () => null, // Suppress default markers
+                    router: L.Routing.osrmv1({
+                        serviceUrl: 'https://router.project-osrm.org/route/v1'
+                    })
+                }).addTo(evacuationLayer);
+
+                // Add safe area marker
+                const safeMarker = L.circleMarker([safeArea.lat, safeArea.lon], {
+                    radius: 8,
+                    color: 'green',
+                    fillColor: 'green',
+                    fillOpacity: 0.7
+                }).bindPopup('<b>Safe Area</b>');
+                evacuationLayer.addLayer(safeMarker);
+            });
+        }
+
+        function createTrafficLightIcon(status) {
+            return L.divIcon({
+                html: `
+                    <div class="traffic-light">
+                        <div class="traffic-light-bulb red ${status === 'red' ? 'active' : ''}"></div>
+                        <div class="traffic-light-bulb yellow ${status === 'yellow' ? 'active' : ''}"></div>
+                        <div class="traffic-light-bulb green ${status === 'green' ? 'active' : ''}"></div>
+                    </div>
+                `,
+                iconSize: [20, 40],
+                className: 'traffic-light-icon'
+            });
+        }
+
+        function getVehicleAngle(startLat, startLon, endLat, endLon) {
+            const dx = endLon - startLon;
+            const dy = endLat - startLat;
+            return Math.atan2(dy, dx) * 180 / Math.PI + 90;
+        }
+
+        function updateMap(data) {
+            hospitalLayer.clearLayers();
+            data.hospitals.forEach(hospital => {
+                const icon = createFaIcon('fas fa-hospital', '#2ecc71', 24);
+                const marker = L.marker([hospital.lat, hospital.lon], {icon: icon}).addTo(hospitalLayer);
+                const capacityPercent = (hospital.available_beds / hospital.beds) * 100;
+                let capacityClass = '';
+                if (capacityPercent < 20) capacityClass = 'capacity-danger';
+                else if (capacityPercent < 50) capacityClass = 'capacity-warning';
+                marker.bindPopup(`
+                    <div class="popup-title">${hospital.name}</div>
+                    <div class="popup-section">
+                        <span class="popup-label">Available beds:</span> ${hospital.available_beds}/${hospital.beds}
+                        <div class="hospital-capacity">
+                            <div class="capacity-bar ${capacityClass}" style="width: ${capacityPercent}%"></div>
+                        </div>
+                    </div>
+                    <div class="popup-section">
+                        <span class="popup-label">Specialties:</span> ${hospital.specialties.join(', ')}
+                    </div>
+                `);
+            });
+
+            if (data.show_alert) {
+                showEmergencyAlert();
+            }
+
+            disasterLayer.clearLayers();
+            if (data.disaster_zones && data.disaster_zones.length > 0) {
+                data.disaster_zones.forEach(zone => {
+                    let icon, color;
+                    if (zone.type === 'landslide') {
+                        icon = createFaIcon('fas fa-landslide', '#8e44ad', 24);
+                        color = '#8e44ad';
+                    } else if (zone.type === 'flood') {
+                        icon = createFaIcon('fas fa-water', '#3498db', 24);
+                        color = '#3498db';
+                    } else if (zone.type === 'fire') {
+                        icon = createFaIcon('fas fa-fire', '#e74c3c', 24);
+                        color = '#e74c3c';
+                    } else {
+                        icon = createFaIcon('fas fa-house-crack', '#8e44ad', 24);
+                        color = '#8e44ad';
+                    }
+                    const marker = L.marker([zone.lat, zone.lon], {icon: icon}).addTo(disasterLayer);
+                    marker.bindPopup(`
+                        <div class="popup-title">${zone.name}</div>
+                        <div class="popup-section">
+                            <span class="popup-label">Type:</span> ${zone.type}<br>
+                            <span class="popup-label">Risk:</span> <span class="status-${zone.risk_level}">${zone.risk_level}</span>
+                        </div>
+                        <div class="popup-section">
+                            <span class="popup-label">Affected:</span> ${zone.affected_people} people
+                        </div>
+                    `);
+                    const riskRadius = zone.risk_level === 'high' ? 500 : 
+                                     zone.risk_level === 'medium' ? 300 : 100;
+                    L.circle([zone.lat, zone.lon], {
+                        radius: riskRadius,
+                        color: color,
+                        fillColor: color,
+                        fillOpacity: 0.2
+                    }).addTo(disasterLayer);
+                });
+            }
+
+            vehicleLayer.clearLayers();
+            routeLayer.clearLayers();
+            if (data.emergency_vehicles && data.emergency_vehicles.length > 0) {
+                data.emergency_vehicles.forEach(vehicle => {
+                    let icon, color;
+                    if (vehicle.type === 'helicopter') {
+                        icon = createFaIcon('fas fa-helicopter', '#2c3e50', 24);
+                        color = '#2c3e50';
+                    } else if (vehicle.type === 'ambulance') {
+                        icon = createFaIcon('fas fa-ambulance', '#e74c3c', 24);
+                        color = '#e74c3c';
+                    } else if (vehicle.type === 'fire_truck') {
+                        icon = createFaIcon('fas fa-truck', '#e67e22', 24);
+                        color = '#e67e22';
+                    } else if (vehicle.type === 'police') {
+                        icon = createFaIcon('fas fa-shield-alt', '#3498db', 24);
+                        color = '#3498db';
+                    } else if (vehicle.type === 'drone') {
+                        icon = createFaIcon('fas fa-drone', '#ff5733', 24);
+                        color = '#ff5733';
+                    } else {
+                        icon = createFaIcon('fas fa-life-ring', '#9b59b6', 24);
+                        color = '#9b59b6';
+                    }
+
+                    const marker = L.marker([vehicle.lat, vehicle.lon], {
+                        icon: icon
+                    }).addTo(vehicleLayer);
+
+                    const popupContent = `
+                        <div class="popup-title">${vehicle.type.replace('_', ' ').toUpperCase()}</div>
+                        <div class="popup-section">
+                            <span class="popup-label">Status:</span> ${vehicle.status}<br>
+                            <span class="popup-label">ID:</span> ${vehicle.id}<br>
+                            ${vehicle.current_patients !== undefined ? 
+                                `<span class="popup-label">Patients:</span> ${vehicle.current_patients}<br>` : ''}
+                            ${vehicle.assigned_zone ? 
+                                `<span class="popup-label">Assigned to:</span> ${vehicle.assigned_zone.name}<br>` : ''}
+                        </div>
+                    `;
+                    const popup = L.popup({
+                        closeButton: true,
+                        autoClose: false,
+                        closeOnClick: false
+                    }).setContent(popupContent);
+                    marker.bindPopup(popup);
+
+                    // Draw route using Leaflet Routing Machine
+                    if (vehicle.route && vehicle.route.length > 1) {
+                        const waypoints = vehicle.route.map(point => L.latLng(point.lat, point.lon));
+
+                        // Drones and helicopters can take straight paths
+                        if (vehicle.type === 'drone' || vehicle.type === 'helicopter') {
+                            const routeCoords = vehicle.route.map(point => [point.lat, point.lon]);
+                            L.polyline(routeCoords, {
+                                color: color,
+                                weight: 3,
+                                opacity: vehicle.type === 'drone' ? 0.4 : 0.8,
+                                dashArray: vehicle.status === 'transporting' ? '10, 10' : null,
+                                className: 'route-line'
+                            }).addTo(routeLayer);
+                        } else {
+                            // Use routing for ground vehicles
+                            const routingControl = L.Routing.control({
+                                waypoints: waypoints,
+                                routeWhileDragging: false,
+                                show: false,
+                                lineOptions: {
+                                    styles: [{
+                                        color: color,
+                                        weight: 3,
+                                        opacity: vehicle.type === 'drone' ? 0.4 : 0.8,
+                                        dashArray: vehicle.status === 'transporting' ? '10, 10' : null,
+                                        className: 'route-line'
+                                    }]
+                                },
+                                createMarker: () => null,
+                                router: L.Routing.osrmv1({
+                                    serviceUrl: 'https://router.project-osrm.org/route/v1'
+                                })
+                            }).addTo(routeLayer);
+
+                            // Update vehicle marker rotation based on route direction
+                            routingControl.on('routesfound', function(e) {
+                                const route = e.routes[0].coordinates;
+                                if (route.length > 1) {
+                                    const start = route[0];
+                                    const next = route[1];
+                                    marker.setRotationAngle(getVehicleAngle(start.lat, start.lng, next.lat, next.lng));
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+
+            helipadLayer.clearLayers();
+            if (data.helipads) {
+                data.helipads.forEach(helipad => {
+                    const icon = createFaIcon('fas fa-helipad', '#2c3e50', 24);
+                    const marker = L.marker([helipad.lat, helipad.lon], {icon: icon}).addTo(helipadLayer);
+                    marker.bindPopup(`
+                        <div class="popup-title">${helipad.name}</div>
+                        <div class="popup-section">
+                            <span class="popup-label">Status:</span> ${helipad.status}
+                        </div>
+                    `);
+                });
+            }
+
+            trafficLayer.clearLayers();
+            trafficJamLayer.clearLayers();
+            if (data.traffic_lights) {
+                data.traffic_lights.forEach(light => {
+                    const icon = createTrafficLightIcon(light.status);
+                    L.marker([light.lat, light.lon], {icon: icon}).addTo(trafficLayer);
+                });
+            }
+            if (data.traffic_jams) {
+                data.traffic_jams.forEach(jam => {
+                    L.circle([jam.lat, jam.lon], {
+                        radius: jam.radius,
+                        color: 'orange',
+                        fillColor: 'orange',
+                        fillOpacity: 0.3,
+                        className: 'traffic-jam-indicator'
+                    }).addTo(trafficJamLayer);
+                });
+            }
+
+            updateIoTReadings(data);
+        }
+
+        function fetchData() {
+            fetch('/api/data')
+                .then(response => response.json())
+                .then(data => {
+                    updateMap(data);
+                })
+                .catch(error => console.error('Error fetching data:', error));
+        }
+
+        function startDataUpdates() {
+            fetchData();
+            setInterval(fetchData, 2000);
+        }
+
+        startDataUpdates();
+
+        function showEmergencyAlert() {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = 'emergency-alert';
+            alertDiv.innerHTML = `
+                <h2><i class="fas fa-exclamation-triangle"></i> Emergency Alert</h2>
+                <p>Multiple disaster situations detected!</p>
+                <p>Deploying emergency response units...</p>
+            `;
+            document.body.appendChild(alertDiv);
+            setTimeout(() => {
+                alertDiv.style.opacity = '0';
+                setTimeout(() => alertDiv.remove(), 500);
+            }, 5000);
+        }
+
+        function updateIoTReadings(data) {
+            const iotReadings = document.getElementById('iot-readings');
+            let readingsHtml = '<h3>IoT Sensor Readings</h3>';
+            
+            data.disaster_zones.forEach(zone => {
+                const sensorData = zone.sensor_data;
+                readingsHtml += `
+                    <div class="sensor-group">
+                        <div class="sensor-title">
+                            ${zone.name}
+                            <span class="warning-level warning-${zone.risk_level}">
+                                ${zone.risk_level}
+                            </span>
+                        </div>
+                `;
+                
+                Object.entries(sensorData).forEach(([key, value]) => {
+                    const warningClass = value > 75 ? 'warning-critical' : 
+                                       value > 50 ? 'warning-alert' : 'warning-normal';
+                    readingsHtml += `
+                        <div class="sensor-value">
+                            <span>${key.replace('_', ' ')}</span>
+                            <span class="warning-level ${warningClass}">
+                                ${typeof value === 'number' ? value.toFixed(2) : value}
+                            </span>
+                        </div>
+                    `;
+                });
+
+                const values = Object.values(sensorData).filter(v => typeof v === 'number');
+                if (values.length > 0) {
+                    const maxValue = Math.max(...values, 100);
+                    const points = values.map((v, i) => {
+                        const x = (i / (values.length - 1)) * 100;
+                        const y = (1 - v / maxValue) * 50;
+                        return `${x},${y}`;
+                    }).join(' ');
+                    readingsHtml += `
+                        <svg class="sensor-chart" viewBox="0 0 100 50">
+                            <polyline class="chart-area" points="0,50 ${points} 100,50" />
+                            <polyline class="chart-line" points="${points}" />
+                        </svg>
+                    `;
+                }
+                
+                readingsHtml += '</div>';
+            });
+
+            iotReadings.innerHTML = readingsHtml;
+        }
+    </script>
+</body>
+</html> -->
